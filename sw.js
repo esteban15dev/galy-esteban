@@ -1,4 +1,4 @@
-const CACHE_NAME = "galy-galaxia-v1";
+const CACHE_NAME = "galy-galaxia-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
