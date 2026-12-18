@@ -1,0 +1,26 @@
+{
+  "name": "Para Galy — Una Galaxia de Amor",
+  "short_name": "Para Galy ✨",
+  "description": "Una galaxia interactiva de amor creada para el cumpleaños de Galy.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060213",
+  "theme_color": "#1a0836",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

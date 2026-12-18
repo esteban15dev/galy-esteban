@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Para Galy — Una Galaxia de Amor | Esteban</title>
+  <meta name="theme-color" content="#1a0836" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Para Galy" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Dancing+Script:wght@600;700&family=Poppins:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Fondo de partículas ambientales para las pantallas de intro -->
+  <canvas id="intro-particles"></canvas>
+
+  <!-- Canvas de transición de partículas al entrar a la galaxia -->
+  <canvas id="galaxy-warp-canvas" aria-hidden="true"></canvas>
+
+  <!-- Botón flotante global de música -->
+  <button id="music-toggle-btn" class="music-fab" type="button" aria-label="Alternar música">
+    <span class="music-icon">🎵</span>
+    <span class="music-label">Música: OFF</span>
+  </button>
+
+  <!-- =================================================================== -->
+  <!-- ETAPA 1: CONTADOR REGRESIVO (20 DE ENERO DE 2027)                   -->
+  <!-- =================================================================== -->
+  <section id="stage-countdown" class="stage active">
+    <div class="countdown-wrapper glass-panel">
+      <div class="countdown-halo" aria-hidden="true"></div>
+      <span class="countdown-crest">✦ 20 · ENERO · 2027 ✦</span>
+      <p class="eyebrow">✨ CONTANDO LOS DÍAS ✨</p>
+      <h1 class="hero-title">Tu Día Especial<br /><span class="accent-script">Se Acerca, Galy</span></h1>
+      <p class="subtitle">Algo hecho con todo mi amor está esperando por ti — Esteban 🤍</p>
+
+      <div class="countdown-grid" role="timer" aria-live="polite">
+        <div class="time-box">
+          <span id="cd-days" class="time-num">00</span>
+          <span class="time-label">DÍAS</span>
+        </div>
+        <div class="time-box">
+          <span id="cd-hours" class="time-num">00</span>
+          <span class="time-label">HORAS</span>
+        </div>
+        <div class="time-box">
+          <span id="cd-minutes" class="time-num">00</span>
+          <span class="time-label">MINUTOS</span>
+        </div>
+        <div class="time-box">
+          <span id="cd-seconds" class="time-num">00</span>
+          <span class="time-label">SEGUNDOS</span>
+        </div>
+      </div>
+
+      <div class="countdown-divider" aria-hidden="true"><span>✦</span></div>
+
+      <p id="cd-status-text" class="cd-status">🔒 Se desbloqueará el 20 de enero de 2027</p>
+
+      <button id="open-gift-stage-btn" class="btn-primary btn-shimmer hidden" type="button">
+        🎁 ABRIR TU REGALO
+      </button>
+
+      <button id="pwa-install-btn" class="pwa-install-subtle" type="button">
+        <span class="pwa-install-dot" aria-hidden="true">✦</span>
+        <span>Instalar</span>
+      </button>
+      <p id="pwa-install-hint" class="pwa-install-hint hidden" role="status" aria-live="polite"></p>
+    </div>
+
+    <button
+      id="secret-unlock-btn"
+      class="secret-corner-trigger"
+      type="button"
+      aria-label="Acceso privado"
+    >✦</button>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- ETAPA 2: CAJA DE REGALO ANIMADA                                     -->
+  <!-- =================================================================== -->
+  <section id="stage-gift" class="stage">
+    <div class="gift-container">
+      <p class="eyebrow">✨ HAY ALGO ESPECIAL PARA TI ✨</p>
+      <h2 class="section-title-sm">Toca el regalo para abrirlo, Galy</h2>
+
+      <div id="gift-box" class="gift-box" role="button" tabindex="0" aria-label="Abrir regalo">
+        <div class="gift-orbit-ring" aria-hidden="true"></div>
+        <div class="gift-glow" aria-hidden="true"></div>
+        <div class="gift-light-beam" aria-hidden="true"></div>
+        <div class="gift-shockwave" aria-hidden="true"></div>
+        <div class="gift-lid">
+          <div class="gift-bow">
+            <span></span><span></span>
+          </div>
+        </div>
+        <div class="gift-body">
+          <div class="gift-inner-light" aria-hidden="true"></div>
+          <div class="gift-ribbon-v"></div>
+          <div class="gift-ribbon-h"></div>
+        </div>
+        <div class="gift-floor-shadow" aria-hidden="true"></div>
+      </div>
+
+      <p class="hint-text">✨ Haz clic en la caja ✨</p>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- ETAPA 3: HERO + SOBRE Y CARTA DE CUMPLEAÑOS                         -->
+  <!-- =================================================================== -->
+  <section id="stage-letter" class="stage">
+    <!-- Polaroids decorativas flotantes a los lados -->
+    <div class="floating-polaroids" aria-hidden="true">
+      <div class="mini-polaroid p-left-1"><span>💫</span><small>Galy &amp; Esteban</small></div>
+      <div class="mini-polaroid p-left-2"><span>🎂</span><small>20 de Enero</small></div>
+      <div class="mini-polaroid p-right-1"><span>🌹</span><small>Para Ti</small></div>
+      <div class="mini-polaroid p-right-2"><span>🌌</span><small>Nuestro Universo</small></div>
+    </div>
+
+    <!-- Vista 3A: Sobre cerrado -->
+    <div id="envelope-view" class="envelope-wrapper">
+      <p class="eyebrow">💌 UNA CARTA DE AMOR PARA TI</p>
+      <h2 class="hero-title">Tu Día Especial<br /><span class="accent-script">Feliz Cumpleaños, Galy</span></h2>
+
+      <div id="envelope-card" class="envelope-card" role="button" tabindex="0" aria-label="Abrir sobre de carta">
+        <div class="envelope-aura" aria-hidden="true"></div>
+        <div class="envelope-paper-peek" aria-hidden="true">
+          <span class="peek-title">Para mi Galy ❤️</span>
+          <span class="peek-line"></span>
+          <span class="peek-line short"></span>
+          <span class="peek-line"></span>
+        </div>
+        <div class="envelope-flap">
+          <span class="envelope-wax-seal" aria-hidden="true">♥</span>
+        </div>
+        <div class="envelope-pocket" aria-hidden="true"></div>
+        <div class="envelope-front">
+          <p class="env-to" id="env-to-text">Para: Galy 💌</p>
+          <p class="env-from" id="env-from-text">De: Esteban ✨</p>
+          <span class="env-cta">Toca para abrir la carta ❤️</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vista 3B: Carta abierta -->
+    <div id="letter-open-view" class="letter-card glass-panel hidden">
+      <div class="letter-corner-glow" aria-hidden="true"></div>
+      <h2 id="letter-title" class="letter-heading">Feliz Cumpleaños, Mi Galy</h2>
+      <div id="letter-body" class="letter-body"></div>
+      <p id="letter-signature" class="letter-signature"></p>
+
+      <div class="letter-actions">
+        <button id="enter-galaxy-btn" class="btn-primary btn-shimmer" type="button">
+          🌌 ENTRAR A NUESTRA GALAXIA
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- ETAPA 4: MENÚ PRINCIPAL — GALAXIA 3D DE AMOR (THREE.JS)             -->
+  <!-- =================================================================== -->
+  <section id="stage-galaxy" class="stage">
+    <!-- Canvas 3D Three.js -->
+    <div id="galaxy-canvas-container"></div>
+
+    <!-- Header superior en la galaxia -->
+    <header class="galaxy-hud-top">
+      <div class="galaxy-brand">
+        <span class="badge-pill">🎂 20 de Enero • Galy &amp; Esteban</span>
+        <h2 class="galaxy-title">Una Galaxia de Amor para Ti</h2>
+        <p class="galaxy-tip">Arrastra para girar el universo • Toca los planetas o usa el menú</p>
+      </div>
+
+      <!-- Widget: Razón y Promesa aleatoria del día -->
+      <div class="daily-cosmos-panel">
+        <button id="daily-reason-chip" class="daily-chip" type="button">
+          <span class="chip-tag">✨ Razón del Día</span>
+          <span id="daily-reason-preview" class="chip-text">Cargando...</span>
+        </button>
+        <button id="daily-promise-chip" class="daily-chip promise" type="button">
+          <span class="chip-tag">💍 Promesa del Día</span>
+          <span id="daily-promise-preview" class="chip-text">Cargando...</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Menú inferior rápido (acceso directo a todos los apartados) -->
+    <nav class="galaxy-hud-nav" aria-label="Menú principal de la galaxia">
+      <button class="nav-pill" data-open-modal="modal-letter" type="button">
+        <span>💌</span>
+        <span>Carta</span>
+      </button>
+      <button class="nav-pill" data-open-modal="modal-gallery" type="button">
+        <span>📸</span>
+        <span>Galería</span>
+      </button>
+      <button class="nav-pill" data-open-modal="modal-reasons" type="button">
+        <span>✨</span>
+        <span>101 Razones</span>
+      </button>
+      <button class="nav-pill" data-open-modal="modal-promises" type="button">
+        <span>💍</span>
+        <span>101 Promesas</span>
+      </button>
+      <button class="nav-pill coupon-pill" data-open-modal="modal-coupons" type="button">
+        <span>🎟️</span>
+        <span>Cupones</span>
+      </button>
+    </nav>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- MODALES / APARTADOS                                                 -->
+  <!-- =================================================================== -->
+
+  <!-- Modal: Volver a ver la Carta -->
+  <div id="modal-letter" class="modal-overlay" aria-hidden="true">
+    <div class="modal-card glass-panel modal-md">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <p class="eyebrow">💌 PARA MI PRINCESA</p>
+      <h2 id="modal-letter-title" class="letter-heading"></h2>
+      <div id="modal-letter-body" class="letter-body"></div>
+      <p id="modal-letter-signature" class="letter-signature"></p>
+      <div class="modal-footer-center">
+        <button class="btn-secondary" data-close-modal type="button">VOLVER A LA GALAXIA ❤️</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Galería + Video Especial -->
+  <div id="modal-gallery" class="modal-overlay" aria-hidden="true">
+    <div class="modal-card glass-panel modal-xl">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <p class="eyebrow">📸 NUESTROS BELLOS MOMENTOS</p>
+      <h2 class="modal-title">Nuestra Galería</h2>
+      <p class="modal-subtitle">Cada foto y video guarda un instante eterno junto a ti, Galy</p>
+
+      <div id="gallery-grid" class="gallery-grid"></div>
+
+      <!-- Sección de Video Especial -->
+      <div id="special-video-section" class="special-video-box">
+        <h3 id="special-video-title" class="video-heading">Un Momento Para Ti</h3>
+        <p id="special-video-subtitle" class="video-sub"></p>
+        <div id="special-video-container" class="video-frame"></div>
+      </div>
+
+      <div class="modal-footer-center">
+        <button class="btn-secondary" data-close-modal type="button">VOLVER A LA GALAXIA ❤️</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 101 Razones -->
+  <div id="modal-reasons" class="modal-overlay" aria-hidden="true">
+    <div class="modal-card glass-panel modal-xl">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <p class="eyebrow">✨ PORQUE TE AMO</p>
+      <h2 class="modal-title">101 Razones por las que Te Amo</h2>
+      <p class="modal-subtitle">Para que nunca olvides lo especial que eres en mi vida</p>
+
+      <div class="search-bar-wrap">
+        <input id="search-reasons" type="search" class="search-input" placeholder="Buscar una razón (ej. sonrisa, abrazo, número)..." />
+      </div>
+
+      <div id="reasons-grid" class="cards-101-grid"></div>
+
+      <div class="modal-footer-center">
+        <button class="btn-secondary" data-close-modal type="button">VOLVER A LA GALAXIA ❤️</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 101 Promesas -->
+  <div id="modal-promises" class="modal-overlay" aria-hidden="true">
+    <div class="modal-card glass-panel modal-xl">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <p class="eyebrow">💍 MI COMPROMISO CONTIGO</p>
+      <h2 class="modal-title">Mis 101 Promesas para Ti</h2>
+      <p class="modal-subtitle">Cada promesa es un pacto de amor hecho desde el corazón</p>
+
+      <div class="search-bar-wrap">
+        <input id="search-promises" type="search" class="search-input" placeholder="Buscar una promesa (ej. futuro, siempre, número)..." />
+      </div>
+
+      <div id="promises-grid" class="cards-101-grid promises-theme"></div>
+
+      <div class="modal-footer-center">
+        <button class="btn-secondary" data-close-modal type="button">VOLVER A LA GALAXIA ❤️</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Detalle de Razón / Promesa del Día o Estrella seleccionada -->
+  <div id="modal-highlight" class="modal-overlay" aria-hidden="true">
+    <div class="modal-card glass-panel modal-sm text-center">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <div id="highlight-badge" class="highlight-badge">✨ Razón del Día</div>
+      <h3 id="highlight-title" class="highlight-title">Razón #1</h3>
+      <p id="highlight-text" class="highlight-text"></p>
+      <button class="btn-secondary" data-close-modal type="button">VOLVER ❤️</button>
+    </div>
+  </div>
+
+  <!-- Modal: Easter Egg de Estrellas Conmemorativas -->
+  <div id="modal-memorial" class="modal-overlay" aria-hidden="true">
+    <div id="memorial-card" class="modal-card glass-panel modal-sm text-center memorial-card">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <div id="memorial-star-icon" class="memorial-star-icon" aria-hidden="true">✦</div>
+      <p id="memorial-relation" class="eyebrow memorial-relation"></p>
+      <h2 id="memorial-name" class="memorial-name"></h2>
+      <p id="memorial-dates" class="memorial-dates"></p>
+      <div id="memorial-media" class="memorial-media hidden"></div>
+      <p id="memorial-message" class="memorial-message"></p>
+      <button class="btn-secondary" data-close-modal type="button">VOLVER AL UNIVERSO ✨</button>
+    </div>
+  </div>
+
+  <!-- Modal: Alerta de Cupón Semanal + Historial de Cupones -->
+  <div id="modal-coupons" class="modal-overlay" aria-hidden="true">
+    <div class="modal-card glass-panel modal-md text-center">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <p class="eyebrow">🎟️ SORPRESA SEMANAL PARA GALY</p>
+      <h2 class="modal-title">Tu Cupón de la Semana</h2>
+
+      <div id="weekly-coupon-spotlight" class="coupon-ticket"></div>
+
+      <div class="coupon-actions">
+        <button id="redeem-weekly-coupon-btn" class="btn-primary" type="button">
+          💝 CANJEAR ESTE CUPÓN
+        </button>
+      </div>
+
+      <div class="coupons-history-wrap">
+        <h4 class="history-title">Todos los Cupones</h4>
+        <div id="coupons-list" class="coupons-mini-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Acceso secreto con contraseña antes del 20 de enero -->
+  <div id="modal-secret-unlock" class="modal-overlay" aria-hidden="true">
+    <div class="modal-card glass-panel modal-sm text-center secret-unlock-card">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <p class="eyebrow">🔐 ACCESO PRIVADO</p>
+      <h2 class="modal-title secret-title">Clave Especial</h2>
+      <p class="modal-subtitle">Ingresa la contraseña para abrir el regalo antes del 20 de enero</p>
+      <form id="secret-unlock-form" class="secret-unlock-form" autocomplete="off">
+        <input
+          id="secret-pin-input"
+          class="secret-pin-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="12"
+          placeholder="•••••"
+          aria-label="Contraseña"
+          required
+        />
+        <p id="secret-pin-error" class="secret-pin-error hidden" role="alert"></p>
+        <button class="btn-primary btn-shimmer" type="submit">DESBLOQUEAR REGALO ✨</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox para ver foto en grande -->
+  <div id="modal-lightbox" class="modal-overlay" aria-hidden="true">
+    <div class="lightbox-content">
+      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      <img id="lightbox-img" src="" alt="" />
+      <p id="lightbox-caption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <!-- Scripts (orden importante, sin ES modules para que funcione también en file://) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/galaxy.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
