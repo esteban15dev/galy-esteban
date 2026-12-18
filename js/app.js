@@ -173,6 +173,7 @@
     let particles = [];
     let rafId = null;
     let paused = false;
+    let suspended = false;
     let parallaxTargetX = 0;
     let parallaxTargetY = 0;
     let parallaxX = 0;
@@ -239,7 +240,7 @@
     );
 
     function tick() {
-      if (paused) {
+      if (paused || suspended) {
         rafId = null;
         return;
       }
@@ -286,6 +287,7 @@
     return {
       start() {
         paused = false;
+        suspended = false;
         canvas.style.opacity = "1";
         if (!rafId) {
           rafId = window.requestAnimationFrame(tick);
@@ -299,6 +301,20 @@
         }
         ctx.clearRect(0, 0, width, height);
         canvas.style.opacity = "0";
+      },
+      suspend() {
+        suspended = true;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      },
+      resume() {
+        if (!suspended) return;
+        suspended = false;
+        if (!paused && !rafId) {
+          rafId = window.requestAnimationFrame(tick);
+        }
       }
     };
   }
@@ -308,6 +324,7 @@
   // --------------------------------------------------------------------------
 
   function initApp() {
+    const appBootTime = performance.now();
     const introParticles = createIntroParticles();
     introParticles.start();
 
@@ -316,6 +333,60 @@
     let galaxyInitialized = false;
 
     const openModalStack = [];
+
+    // ------------------------------------------------------------------------
+    // 1A. PRELOADER CÓSMICO INICIAL Y MODAL DE CARGA FLOTANTE
+    // ------------------------------------------------------------------------
+
+    const appPreloaderEl = document.getElementById("app-preloader");
+    const cosmicLoadingModalEl = document.getElementById("cosmic-loading-modal");
+    const cosmicLoadingTextEl = document.getElementById("cosmic-loading-text");
+    let preloaderDismissed = false;
+
+    function finishHidePreloader() {
+      if (preloaderDismissed || !appPreloaderEl) return;
+      preloaderDismissed = true;
+      appPreloaderEl.classList.add("is-hidden");
+      appPreloaderEl.setAttribute("aria-hidden", "true");
+      window.setTimeout(() => {
+        appPreloaderEl.classList.add("hidden");
+      }, 700);
+    }
+
+    function initAppPreloader() {
+      if (!appPreloaderEl) return;
+      const fontsReadyPromise =
+        document.fonts && document.fonts.ready
+          ? document.fonts.ready.catch(() => {})
+          : Promise.resolve();
+
+      Promise.race([
+        fontsReadyPromise,
+        new Promise((resolve) => window.setTimeout(resolve, 950))
+      ]).then(() => {
+        const elapsed = performance.now() - appBootTime;
+        const minDisplayDelay = Math.max(0, 360 - elapsed);
+        window.setTimeout(finishHidePreloader, minDisplayDelay);
+      });
+
+      // Seguro anti-bloqueo (offline o conexión lenta)
+      window.setTimeout(finishHidePreloader, 1800);
+    }
+
+    function showCosmicLoader(message = "Encendiendo las estrellas...") {
+      if (!cosmicLoadingModalEl) return;
+      if (cosmicLoadingTextEl) cosmicLoadingTextEl.textContent = message;
+      cosmicLoadingModalEl.setAttribute("aria-hidden", "false");
+      cosmicLoadingModalEl.classList.add("is-visible");
+    }
+
+    function hideCosmicLoader() {
+      if (!cosmicLoadingModalEl) return;
+      cosmicLoadingModalEl.classList.remove("is-visible");
+      cosmicLoadingModalEl.setAttribute("aria-hidden", "true");
+    }
+
+    initAppPreloader();
 
     // ------------------------------------------------------------------------
     // 1B. PWA — SERVICE WORKER Y BOTÓN SUTIL DE INSTALACIÓN
@@ -692,8 +763,6 @@
       const datesEl = document.getElementById("memorial-dates");
       const mediaEl = document.getElementById("memorial-media");
       const messageEl = document.getElementById("memorial-message");
-      const lightboxImg = document.getElementById("lightbox-img");
-      const lightboxCaption = document.getElementById("lightbox-caption");
 
       if (cardEl && star.color) {
         cardEl.style.setProperty("--star-accent", star.color.accent || "#fbcfe8");
@@ -732,19 +801,16 @@
           const btn = createEl("button", "memorial-photo-btn");
           btn.type = "button";
           const img = document.createElement("img");
-          img.src = photoSrc;
-          img.alt = star.name || "Recuerdo especial";
+          setupProgressiveImage(btn, img, photoSrc, star.name || "Recuerdo especial", true);
           btn.appendChild(img);
 
           btn.addEventListener("click", () => {
-            if (lightboxImg) {
-              lightboxImg.src = photoSrc;
-              lightboxImg.alt = star.name || "";
-            }
-            if (lightboxCaption) {
-              lightboxCaption.textContent = star.name ? `${star.name} 🕊️` : "";
-            }
-            openModal("modal-lightbox");
+            openLightbox({
+              src: photoSrc,
+              alt: star.name || "",
+              caption: star.name ? `${star.name} 🕊️` : "",
+              galleryIndex: -1
+            });
           });
 
           mediaEl.appendChild(btn);
@@ -989,18 +1055,219 @@
     }
 
     // ------------------------------------------------------------------------
-    // 8. GALERÍA + VIDEO ESPECIAL, 101 RAZONES Y 101 PROMESAS
+    // 8. IMÁGENES PROGRESIVAS, LIGHTBOX, GALERÍA + VIDEO, 101 RAZONES Y PROMESAS
     // ------------------------------------------------------------------------
 
-    function initGallery() {
+    function setupProgressiveImage(wrapperEl, imgEl, src, alt, eager = false) {
+      if (!imgEl) return;
+      imgEl.decoding = "async";
+      imgEl.loading = eager ? "eager" : "lazy";
+      imgEl.alt = alt || "";
+
+      if (!src) {
+        if (wrapperEl) wrapperEl.classList.add("is-loaded");
+        return;
+      }
+
+      if (wrapperEl) {
+        wrapperEl.classList.remove("is-loaded", "is-error");
+        wrapperEl.classList.add("is-loading");
+      }
+
+      function markLoaded() {
+        if (!wrapperEl) return;
+        wrapperEl.classList.remove("is-loading");
+        wrapperEl.classList.add("is-loaded");
+      }
+
+      function markError() {
+        if (!wrapperEl) return;
+        wrapperEl.classList.remove("is-loading");
+        wrapperEl.classList.add("is-loaded", "is-error");
+      }
+
+      imgEl.addEventListener("load", markLoaded, { once: true });
+      imgEl.addEventListener("error", markError, { once: true });
+      imgEl.src = src;
+
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        window.requestAnimationFrame(markLoaded);
+      }
+    }
+
+    const lightboxStageEl = document.getElementById("lightbox-stage");
+    const lightboxImgEl = document.getElementById("lightbox-img");
+    const lightboxCaptionEl = document.getElementById("lightbox-caption");
+    const lightboxCounterEl = document.getElementById("lightbox-counter");
+    const lightboxPrevBtn = document.getElementById("lightbox-prev");
+    const lightboxNextBtn = document.getElementById("lightbox-next");
+    const lightboxState = { galleryIndex: -1, loadToken: 0 };
+
+    function preloadLightboxNeighbor(index) {
+      if (typeof GALLERY_ITEMS === "undefined" || !Array.isArray(GALLERY_ITEMS)) return;
+      const item = GALLERY_ITEMS[index];
+      if (!item || !item.src) return;
+      const pre = new Image();
+      pre.decoding = "async";
+      pre.src = item.src;
+    }
+
+    function loadLightboxMedia({ src, alt, caption, galleryIndex = -1 }) {
+      const token = ++lightboxState.loadToken;
+      const hasGallery =
+        typeof GALLERY_ITEMS !== "undefined" &&
+        Array.isArray(GALLERY_ITEMS) &&
+        GALLERY_ITEMS.length > 1;
+      const hasGalleryNav =
+        hasGallery &&
+        Number.isInteger(galleryIndex) &&
+        galleryIndex >= 0 &&
+        galleryIndex < GALLERY_ITEMS.length;
+
+      lightboxState.galleryIndex = hasGalleryNav ? galleryIndex : -1;
+
+      if (lightboxCounterEl) {
+        lightboxCounterEl.classList.toggle("hidden", !hasGalleryNav);
+        if (hasGalleryNav) {
+          lightboxCounterEl.textContent = `${galleryIndex + 1} / ${GALLERY_ITEMS.length}`;
+        }
+      }
+      if (lightboxPrevBtn) lightboxPrevBtn.classList.toggle("hidden", !hasGalleryNav);
+      if (lightboxNextBtn) lightboxNextBtn.classList.toggle("hidden", !hasGalleryNav);
+      if (lightboxCaptionEl) lightboxCaptionEl.textContent = caption || "";
+
+      if (lightboxStageEl) {
+        lightboxStageEl.classList.remove("is-loaded");
+        lightboxStageEl.classList.add("is-loading");
+      }
+
+      if (!src || !lightboxImgEl) {
+        if (lightboxStageEl) lightboxStageEl.classList.remove("is-loading");
+        return;
+      }
+
+      const targetAlt = alt || caption || "";
+      const probe = new Image();
+      probe.decoding = "async";
+
+      probe.onload = () => {
+        if (token !== lightboxState.loadToken) return;
+        lightboxImgEl.src = src;
+        lightboxImgEl.alt = targetAlt;
+
+        const reveal = () => {
+          if (token !== lightboxState.loadToken) return;
+          if (lightboxStageEl) {
+            lightboxStageEl.classList.remove("is-loading");
+            lightboxStageEl.classList.add("is-loaded");
+          }
+          if (hasGalleryNav) {
+            const len = GALLERY_ITEMS.length;
+            preloadLightboxNeighbor((galleryIndex + 1) % len);
+            preloadLightboxNeighbor((galleryIndex - 1 + len) % len);
+          }
+        };
+
+        if (typeof lightboxImgEl.decode === "function") {
+          lightboxImgEl.decode().then(reveal, reveal);
+        } else {
+          reveal();
+        }
+      };
+
+      probe.onerror = () => {
+        if (token !== lightboxState.loadToken) return;
+        lightboxImgEl.src = src;
+        lightboxImgEl.alt = targetAlt;
+        if (lightboxStageEl) lightboxStageEl.classList.remove("is-loading");
+      };
+
+      probe.src = src;
+    }
+
+    function openLightbox(options) {
+      loadLightboxMedia(options || {});
+      openModal("modal-lightbox");
+    }
+
+    function stepLightbox(delta) {
+      if (
+        lightboxState.galleryIndex < 0 ||
+        typeof GALLERY_ITEMS === "undefined" ||
+        !Array.isArray(GALLERY_ITEMS) ||
+        GALLERY_ITEMS.length < 2
+      ) {
+        return;
+      }
+      const len = GALLERY_ITEMS.length;
+      const nextIdx = ((lightboxState.galleryIndex + delta) % len + len) % len;
+      const item = GALLERY_ITEMS[nextIdx];
+      if (!item) return;
+      loadLightboxMedia({
+        src: item.src || "",
+        alt: item.caption || "",
+        caption: item.date ? `${item.caption || ""} • ${item.date}` : item.caption || "",
+        galleryIndex: nextIdx
+      });
+    }
+
+    if (lightboxPrevBtn) {
+      lightboxPrevBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        stepLightbox(-1);
+      });
+    }
+
+    if (lightboxNextBtn) {
+      lightboxNextBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        stepLightbox(1);
+      });
+    }
+
+    if (lightboxStageEl) {
+      let touchStartPos = null;
+      lightboxStageEl.addEventListener(
+        "touchstart",
+        (event) => {
+          if (event.touches.length !== 1) return;
+          touchStartPos = {
+            x: event.touches[0].clientX,
+            y: event.touches[0].clientY
+          };
+        },
+        { passive: true }
+      );
+      lightboxStageEl.addEventListener(
+        "touchend",
+        (event) => {
+          if (!touchStartPos || event.changedTouches.length !== 1) {
+            touchStartPos = null;
+            return;
+          }
+          const dx = event.changedTouches[0].clientX - touchStartPos.x;
+          const dy = event.changedTouches[0].clientY - touchStartPos.y;
+          touchStartPos = null;
+          if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            stepLightbox(dx < 0 ? 1 : -1);
+          }
+        },
+        { passive: true }
+      );
+    }
+
+    let galleryBuilt = false;
+
+    function ensureGalleryBuilt() {
+      if (galleryBuilt) return;
+      galleryBuilt = true;
+
       const galleryGrid = document.getElementById("gallery-grid");
-      const lightboxImg = document.getElementById("lightbox-img");
-      const lightboxCaption = document.getElementById("lightbox-caption");
+      if (!galleryGrid || typeof GALLERY_ITEMS === "undefined" || !Array.isArray(GALLERY_ITEMS)) return;
 
-      if (!galleryGrid || !Array.isArray(GALLERY_ITEMS)) return;
+      const fragment = document.createDocumentFragment();
 
-      galleryGrid.innerHTML = "";
-      GALLERY_ITEMS.forEach((item) => {
+      GALLERY_ITEMS.forEach((item, idx) => {
         const card = createEl("figure", item.featured ? "polaroid-card is-featured" : "polaroid-card");
         card.setAttribute("role", "button");
         card.setAttribute("tabindex", "0");
@@ -1013,9 +1280,13 @@
 
         const mediaWrap = createEl("div", "polaroid-media");
         const img = document.createElement("img");
-        img.src = item.src || "";
-        img.alt = item.caption || "Recuerdo de Galy y Esteban";
-        img.loading = "lazy";
+        setupProgressiveImage(
+          mediaWrap,
+          img,
+          item.src || "",
+          item.caption || "Recuerdo de Galy y Esteban",
+          idx < 6
+        );
         mediaWrap.appendChild(img);
 
         const caption = createEl("figcaption", "polaroid-caption", item.caption || "");
@@ -1026,20 +1297,19 @@
         card.appendChild(date);
 
         addActivationListener(card, () => {
-          if (lightboxImg) {
-            lightboxImg.src = item.src || "";
-            lightboxImg.alt = item.caption || "";
-          }
-          if (lightboxCaption) {
-            lightboxCaption.textContent = item.date
-              ? `${item.caption || ""} • ${item.date}`
-              : item.caption || "";
-          }
-          openModal("modal-lightbox");
+          openLightbox({
+            src: item.src || "",
+            alt: item.caption || "",
+            caption: item.date ? `${item.caption || ""} • ${item.date}` : item.caption || "",
+            galleryIndex: idx
+          });
         });
 
-        galleryGrid.appendChild(card);
+        fragment.appendChild(card);
       });
+
+      galleryGrid.innerHTML = "";
+      galleryGrid.appendChild(fragment);
     }
 
     function initSpecialVideo() {
@@ -1086,89 +1356,113 @@
       }
     }
 
-    function init101Collection({ items, gridId, searchInputId, labelPrefix, todayIndex, specialMediaMap }) {
+    function create101CollectionController({
+      items,
+      gridId,
+      searchInputId,
+      searchMetaId,
+      labelPrefix,
+      todayIndex,
+      specialMediaMap
+    }) {
       const gridEl = document.getElementById(gridId);
       const searchInput = document.getElementById(searchInputId);
-      const lightboxImg = document.getElementById("lightbox-img");
-      const lightboxCaption = document.getElementById("lightbox-caption");
-      if (!gridEl || !Array.isArray(items)) return;
+      const searchMetaEl = searchMetaId ? document.getElementById(searchMetaId) : null;
+      let built = false;
+      let listenersBound = false;
+      let debounceTimer = null;
+
+      if (!gridEl || !Array.isArray(items)) {
+        return { ensureBuilt: () => {} };
+      }
+
+      const preparedItems = items.map((text, idx) => {
+        const num = idx + 1;
+        return {
+          num,
+          numStr: String(num),
+          hashNum: `#${num}`,
+          text,
+          normText: normalizeText(text),
+          normLabel: normalizeText(`${labelPrefix} #${num}`),
+          isToday: idx === todayIndex,
+          specialMedia: specialMediaMap && specialMediaMap[num]
+        };
+      });
 
       function render(query = "") {
         const normalizedQuery = normalizeText(query);
         const strippedHashQuery = normalizedQuery.replace(/^#/, "");
         const isNumericOnly = /^\d+$/.test(strippedHashQuery);
 
-        gridEl.innerHTML = "";
+        const fragment = document.createDocumentFragment();
         let matchCount = 0;
 
-        items.forEach((text, idx) => {
-          const num = idx + 1;
+        for (let i = 0; i < preparedItems.length; i++) {
+          const entry = preparedItems[i];
           let matches = !normalizedQuery;
 
           if (!matches) {
-            const normItemText = normalizeText(text);
-            const normLabel = normalizeText(`${labelPrefix} #${num}`);
-            if (normItemText.includes(normalizedQuery) || normLabel.includes(normalizedQuery)) {
+            if (entry.normText.includes(normalizedQuery) || entry.normLabel.includes(normalizedQuery)) {
               matches = true;
             } else if (normalizedQuery.startsWith("#")) {
-              matches = `#${num}`.startsWith(normalizedQuery);
+              matches = entry.hashNum.startsWith(normalizedQuery);
             } else if (isNumericOnly) {
-              matches = String(num).includes(strippedHashQuery);
+              matches = entry.numStr.includes(strippedHashQuery);
             }
           }
 
-          if (!matches) return;
+          if (!matches) continue;
           matchCount++;
 
-          const isToday = idx === todayIndex;
-          const specialMedia = specialMediaMap && specialMediaMap[num];
           const cardClasses = ["item-101-card"];
-          if (isToday) cardClasses.push("is-today");
-          if (specialMedia) cardClasses.push("is-special-tribute");
+          if (entry.isToday) cardClasses.push("is-today");
+          if (entry.specialMedia) cardClasses.push("is-special-tribute");
 
           const card = createEl("article", cardClasses.join(" "));
           const header = createEl("div", "item-101-header");
-          const numSpan = createEl("span", "item-101-num", `${labelPrefix} #${num}`);
-          header.appendChild(numSpan);
+          header.appendChild(createEl("span", "item-101-num", `${labelPrefix} #${entry.num}`));
 
-          if (specialMedia && specialMedia.badge) {
-            header.appendChild(createEl("span", "tribute-pill", specialMedia.badge));
-          } else if (isToday) {
+          if (entry.specialMedia && entry.specialMedia.badge) {
+            header.appendChild(createEl("span", "tribute-pill", entry.specialMedia.badge));
+          } else if (entry.isToday) {
             header.appendChild(createEl("span", "today-pill", "Hoy en la galaxia ✨"));
           }
 
-          const textEl = createEl("p", "item-101-text", text);
+          const textEl = createEl("p", "item-101-text", entry.text);
           card.appendChild(header);
           card.appendChild(textEl);
 
-          if (specialMedia && specialMedia.src) {
+          if (entry.specialMedia && entry.specialMedia.src) {
             const mediaBtn = createEl("button", "item-101-photo-btn");
             mediaBtn.type = "button";
             const img = document.createElement("img");
-            img.src = specialMedia.src;
-            img.alt = specialMedia.caption || `${labelPrefix} #${num}`;
-            img.loading = "lazy";
+            setupProgressiveImage(
+              mediaBtn,
+              img,
+              entry.specialMedia.src,
+              entry.specialMedia.caption || `${labelPrefix} #${entry.num}`,
+              true
+            );
             mediaBtn.appendChild(img);
 
             mediaBtn.addEventListener("click", () => {
-              if (lightboxImg) {
-                lightboxImg.src = specialMedia.src;
-                lightboxImg.alt = specialMedia.caption || "";
-              }
-              if (lightboxCaption) {
-                lightboxCaption.textContent = specialMedia.caption || "";
-              }
-              openModal("modal-lightbox");
+              openLightbox({
+                src: entry.specialMedia.src,
+                alt: entry.specialMedia.caption || "",
+                caption: entry.specialMedia.caption || "",
+                galleryIndex: -1
+              });
             });
 
             card.appendChild(mediaBtn);
           }
 
-          gridEl.appendChild(card);
-        });
+          fragment.appendChild(card);
+        }
 
         if (matchCount === 0) {
-          gridEl.appendChild(
+          fragment.appendChild(
             createEl(
               "p",
               "empty-search-msg",
@@ -1176,37 +1470,103 @@
             )
           );
         }
+
+        gridEl.innerHTML = "";
+        gridEl.appendChild(fragment);
+
+        if (searchMetaEl) {
+          if (normalizedQuery) {
+            searchMetaEl.textContent = `Mostrando ${matchCount} de ${preparedItems.length}`;
+            searchMetaEl.classList.remove("hidden");
+          } else {
+            searchMetaEl.textContent = "";
+            searchMetaEl.classList.add("hidden");
+          }
+        }
       }
 
-      render("");
+      function bindSearch() {
+        if (!searchInput || listenersBound) return;
+        listenersBound = true;
 
-      if (searchInput) {
         searchInput.addEventListener("input", (event) => {
+          const val = event.target.value;
+          window.clearTimeout(debounceTimer);
+          debounceTimer = window.setTimeout(() => {
+            built = true;
+            render(val);
+          }, 85);
+        });
+
+        searchInput.addEventListener("search", (event) => {
+          window.clearTimeout(debounceTimer);
+          built = true;
           render(event.target.value);
         });
       }
+
+      function ensureBuilt() {
+        bindSearch();
+        if (built) return;
+        built = true;
+        render(searchInput ? searchInput.value : "");
+      }
+
+      return { ensureBuilt };
     }
 
-    initGallery();
     initSpecialVideo();
-    init101Collection({
+
+    const reasonsController = create101CollectionController({
       items: reasonsList,
       gridId: "reasons-grid",
       searchInputId: "search-reasons",
+      searchMetaId: "search-reasons-meta",
       labelPrefix: "RAZÓN",
       todayIndex: dailyReason.index,
       specialMediaMap: typeof REASON_SPECIAL_MEDIA !== "undefined" ? REASON_SPECIAL_MEDIA : null
     });
-    init101Collection({
+
+    const promisesController = create101CollectionController({
       items: promisesList,
       gridId: "promises-grid",
       searchInputId: "search-promises",
+      searchMetaId: "search-promises-meta",
       labelPrefix: "PROMESA",
       todayIndex: dailyPromise.index
     });
 
+    // Construir los modales pesados en tiempo libre para mantener 60fps en la entrada
+    function scheduleIdleWarmup(tasks) {
+      let idx = 0;
+      function runNext() {
+        if (idx >= tasks.length) return;
+        const task = tasks[idx++];
+        task();
+        if (idx < tasks.length) {
+          if (typeof window.requestIdleCallback === "function") {
+            window.requestIdleCallback(runNext, { timeout: 1400 });
+          } else {
+            window.setTimeout(runNext, 260);
+          }
+        }
+      }
+
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(runNext, { timeout: 1400 });
+      } else {
+        window.setTimeout(runNext, 420);
+      }
+    }
+
+    scheduleIdleWarmup([
+      ensureGalleryBuilt,
+      reasonsController.ensureBuilt,
+      promisesController.ensureBuilt
+    ]);
+
     // ------------------------------------------------------------------------
-    // 9. SISTEMA GENERAL DE MODALES
+    // 9. SISTEMA GENERAL DE MODALES Y CICLO DE VISIBILIDAD
     // ------------------------------------------------------------------------
 
     function syncGalaxyPauseState() {
@@ -1216,15 +1576,35 @@
       if (!window.GalaxyScene || typeof window.GalaxyScene.setPaused !== "function") return;
 
       const hasOpenXLModal = Boolean(document.querySelector(".modal-overlay.open .modal-xl"));
-      window.GalaxyScene.setPaused(hasOpenXLModal);
+      window.GalaxyScene.setPaused(document.hidden || hasOpenXLModal);
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        introParticles.suspend();
+      } else {
+        introParticles.resume();
+      }
+      syncGalaxyPauseState();
+    });
 
     function openModal(modalId) {
       const modal = document.getElementById(modalId);
       if (!modal) return;
 
-      if (modalId === "modal-coupons" && !modal.classList.contains("open")) {
+      if (modalId === "modal-gallery") {
+        ensureGalleryBuilt();
+      } else if (modalId === "modal-reasons") {
+        reasonsController.ensureBuilt();
+      } else if (modalId === "modal-promises") {
+        promisesController.ensureBuilt();
+      } else if (modalId === "modal-coupons" && !modal.classList.contains("open")) {
         renderCouponsUI(true);
+      }
+
+      if (!modal.classList.contains("open")) {
+        const modalCard = modal.querySelector(".modal-card");
+        if (modalCard) modalCard.scrollTop = 0;
       }
 
       modal.classList.add("open");
@@ -1325,6 +1705,18 @@
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         closeTopModal();
+        return;
+      }
+
+      const lightbox = document.getElementById("modal-lightbox");
+      if (lightbox && lightbox.classList.contains("open")) {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          stepLightbox(-1);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          stepLightbox(1);
+        }
       }
     });
 
@@ -1634,26 +2026,35 @@
         isEnteringGalaxy = true;
         enterGalaxyBtn.disabled = true;
 
+        if (!galaxyInitialized) {
+          showCosmicLoader("Encendiendo nuestra galaxia...");
+        }
+
         if (letterOpenViewEl) {
           letterOpenViewEl.classList.add("warping-out");
         }
 
         playGalaxyWarpTransition({
           onMidpoint() {
-            if (!galaxyInitialized && window.GalaxyScene && typeof window.GalaxyScene.init === "function") {
-              galaxyInitialized = true;
-              window.GalaxyScene.init({
-                containerId: "galaxy-canvas-container",
-                dailyReason,
-                dailyPromise,
-                weekIndex,
-                memorialStars: typeof MEMORIAL_STARS !== "undefined" ? MEMORIAL_STARS : [],
-                onSelectNode: handleGalaxyNodeSelect
-              });
+            try {
+              if (!galaxyInitialized && window.GalaxyScene && typeof window.GalaxyScene.init === "function") {
+                galaxyInitialized = true;
+                window.GalaxyScene.init({
+                  containerId: "galaxy-canvas-container",
+                  dailyReason,
+                  dailyPromise,
+                  weekIndex,
+                  memorialStars: typeof MEMORIAL_STARS !== "undefined" ? MEMORIAL_STARS : [],
+                  onSelectNode: handleGalaxyNodeSelect
+                });
+              }
+              goToStage("stage-galaxy");
+            } finally {
+              hideCosmicLoader();
             }
-            goToStage("stage-galaxy");
           },
           onComplete() {
+            hideCosmicLoader();
             triggerWeeklyCouponCheck();
           }
         });

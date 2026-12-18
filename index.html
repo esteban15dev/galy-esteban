@@ -20,11 +20,37 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <!-- Modal / Pantalla de carga inicial cósmica -->
+  <div id="app-preloader" class="app-preloader" role="status" aria-live="polite" aria-label="Cargando experiencia">
+    <div class="preloader-card glass-panel">
+      <div class="cosmic-loader cosmic-loader-lg" aria-hidden="true">
+        <span class="orbit-ring ring-outer"></span>
+        <span class="orbit-ring ring-inner"></span>
+        <span class="orbit-core">✦</span>
+      </div>
+      <p class="preloader-eyebrow">GALY &amp; ESTEBAN</p>
+      <p id="preloader-status" class="preloader-text">Preparando nuestro universo...</p>
+      <div class="preloader-bar" aria-hidden="true"><span class="preloader-bar-fill"></span></div>
+    </div>
+  </div>
+
   <!-- Fondo de partículas ambientales para las pantallas de intro -->
   <canvas id="intro-particles"></canvas>
 
   <!-- Canvas de transición de partículas al entrar a la galaxia -->
   <canvas id="galaxy-warp-canvas" aria-hidden="true"></canvas>
+
+  <!-- Modal flotante sutil para cargas de transición (ej. entrada a la galaxia 3D) -->
+  <div id="cosmic-loading-modal" class="cosmic-loading-modal" role="status" aria-live="polite" aria-hidden="true">
+    <div class="cosmic-loading-pill glass-panel">
+      <div class="cosmic-loader cosmic-loader-sm" aria-hidden="true">
+        <span class="orbit-ring ring-outer"></span>
+        <span class="orbit-ring ring-inner"></span>
+        <span class="orbit-core">✦</span>
+      </div>
+      <span id="cosmic-loading-text" class="cosmic-loading-text">Encendiendo las estrellas...</span>
+    </div>
+  </div>
 
   <!-- Botón flotante global de música -->
   <button id="music-toggle-btn" class="music-fab" type="button" aria-label="Alternar música">
@@ -246,7 +272,16 @@
       <h2 class="modal-title">Nuestra Galería</h2>
       <p class="modal-subtitle">Cada foto y video guarda un instante eterno junto a ti, Galy</p>
 
-      <div id="gallery-grid" class="gallery-grid"></div>
+      <div id="gallery-grid" class="gallery-grid">
+        <div class="modal-grid-loader" role="status">
+          <div class="cosmic-loader" aria-hidden="true">
+            <span class="orbit-ring ring-outer"></span>
+            <span class="orbit-ring ring-inner"></span>
+            <span class="orbit-core">✦</span>
+          </div>
+          <span>Cargando recuerdos...</span>
+        </div>
+      </div>
 
       <!-- Sección de Video Especial -->
       <div id="special-video-section" class="special-video-box">
@@ -271,9 +306,19 @@
 
       <div class="search-bar-wrap">
         <input id="search-reasons" type="search" class="search-input" placeholder="Buscar una razón (ej. sonrisa, abrazo, número)..." />
+        <p id="search-reasons-meta" class="search-meta hidden" aria-live="polite"></p>
       </div>
 
-      <div id="reasons-grid" class="cards-101-grid"></div>
+      <div id="reasons-grid" class="cards-101-grid">
+        <div class="modal-grid-loader" role="status">
+          <div class="cosmic-loader" aria-hidden="true">
+            <span class="orbit-ring ring-outer"></span>
+            <span class="orbit-ring ring-inner"></span>
+            <span class="orbit-core">✦</span>
+          </div>
+          <span>Cargando 101 razones...</span>
+        </div>
+      </div>
 
       <div class="modal-footer-center">
         <button class="btn-secondary" data-close-modal type="button">VOLVER A LA GALAXIA ❤️</button>
@@ -291,9 +336,19 @@
 
       <div class="search-bar-wrap">
         <input id="search-promises" type="search" class="search-input" placeholder="Buscar una promesa (ej. futuro, siempre, número)..." />
+        <p id="search-promises-meta" class="search-meta hidden" aria-live="polite"></p>
       </div>
 
-      <div id="promises-grid" class="cards-101-grid promises-theme"></div>
+      <div id="promises-grid" class="cards-101-grid promises-theme">
+        <div class="modal-grid-loader" role="status">
+          <div class="cosmic-loader" aria-hidden="true">
+            <span class="orbit-ring ring-outer"></span>
+            <span class="orbit-ring ring-inner"></span>
+            <span class="orbit-core">✦</span>
+          </div>
+          <span>Cargando 101 promesas...</span>
+        </div>
+      </div>
 
       <div class="modal-footer-center">
         <button class="btn-secondary" data-close-modal type="button">VOLVER A LA GALAXIA ❤️</button>
@@ -375,8 +430,23 @@
   <!-- Lightbox para ver foto en grande -->
   <div id="modal-lightbox" class="modal-overlay" aria-hidden="true">
     <div class="lightbox-content">
-      <button class="modal-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
-      <img id="lightbox-img" src="" alt="" />
+      <div class="lightbox-topbar">
+        <span id="lightbox-counter" class="lightbox-counter hidden">1 / 55</span>
+        <button class="modal-close lightbox-close" data-close-modal type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="lightbox-stage" class="lightbox-stage is-loading">
+        <button id="lightbox-prev" class="lightbox-nav lightbox-prev hidden" type="button" aria-label="Foto anterior">‹</button>
+        <div id="lightbox-loader" class="lightbox-loader" aria-hidden="true">
+          <div class="cosmic-loader">
+            <span class="orbit-ring ring-outer"></span>
+            <span class="orbit-ring ring-inner"></span>
+            <span class="orbit-core">✦</span>
+          </div>
+          <span class="lightbox-loader-text">Revelando recuerdo...</span>
+        </div>
+        <img id="lightbox-img" src="" alt="" decoding="async" />
+        <button id="lightbox-next" class="lightbox-nav lightbox-next hidden" type="button" aria-label="Foto siguiente">›</button>
+      </div>
       <p id="lightbox-caption" class="lightbox-caption"></p>
     </div>
   </div>

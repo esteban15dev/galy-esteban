@@ -34,9 +34,13 @@
     couponComet: null,
     memorialStars: [],
     interactiveSprites: [],
+    visibleSpritesScratch: [],
     hoveredSprite: null,
     pointerDownPos: null,
     pointerVec: null,
+    isOrbitDragging: false,
+    hoverRafId: null,
+    pendingPointer: null,
     onSelectNode: null,
     disposables: {
       geometries: [],
@@ -1662,9 +1666,9 @@
   }
 
   // --------------------------------------------------------------------------
-  // Interacción (Raycaster sin falsos clics al arrastrar)
+  // Interacción (Raycaster sin falsos clics al arrastrar, 1 raycast/frame máx.)
   // --------------------------------------------------------------------------
-  function getPointerNDC(event) {
+  function getPointerNDC(coords) {
     const targetEl = STATE.renderer ? STATE.renderer.domElement : STATE.container;
     const rect = targetEl.getBoundingClientRect();
     const width = rect.width || 1;
@@ -1673,32 +1677,49 @@
       STATE.pointerVec = new THREE.Vector2();
     }
     STATE.pointerVec.set(
-      ((event.clientX - rect.left) / width) * 2 - 1,
-      -((event.clientY - rect.top) / height) * 2 + 1
+      ((coords.clientX - rect.left) / width) * 2 - 1,
+      -((coords.clientY - rect.top) / height) * 2 + 1
     );
     return STATE.pointerVec;
   }
 
-  function raycastNodes(event) {
-    if (!STATE.raycaster || !STATE.camera || !STATE.interactiveSprites.length) {
+  function raycastNodes(coords) {
+    if (!STATE.raycaster || !STATE.camera || !STATE.interactiveSprites.length || !coords) {
       return null;
     }
-    const visibleSprites = STATE.interactiveSprites.filter((s) => s && s.visible);
+
+    const visibleSprites = STATE.visibleSpritesScratch;
+    visibleSprites.length = 0;
+    for (let i = 0; i < STATE.interactiveSprites.length; i++) {
+      const s = STATE.interactiveSprites[i];
+      if (s && s.visible) visibleSprites.push(s);
+    }
+
     if (!visibleSprites.length) return null;
-    const ndc = getPointerNDC(event);
+    const ndc = getPointerNDC(coords);
     STATE.raycaster.setFromCamera(ndc, STATE.camera);
     const hits = STATE.raycaster.intersectObjects(visibleSprites, false);
     return hits.length > 0 ? hits[0] : null;
   }
 
-  function onPointerDown(event) {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    STATE.pointerDownPos = { x: event.clientX, y: event.clientY };
+  function cancelPendingHoverRaycast() {
+    if (STATE.hoverRafId !== null) {
+      global.cancelAnimationFrame(STATE.hoverRafId);
+      STATE.hoverRafId = null;
+    }
+    STATE.pendingPointer = null;
   }
 
-  function onPointerMove(event) {
-    if (!STATE.container) return;
-    const hit = raycastNodes(event);
+  function flushHoverRaycast() {
+    STATE.hoverRafId = null;
+    const coords = STATE.pendingPointer;
+    STATE.pendingPointer = null;
+
+    if (!STATE.container || !coords || STATE.isOrbitDragging || STATE.isPaused) {
+      return;
+    }
+
+    const hit = raycastNodes(coords);
     if (hit) {
       STATE.hoveredSprite = hit.object;
       STATE.container.style.cursor = "pointer";
@@ -1708,14 +1729,48 @@
     }
   }
 
-  function onPointerUp(event) {
-    if (!STATE.pointerDownPos) return;
-    const dx = event.clientX - STATE.pointerDownPos.x;
-    const dy = event.clientY - STATE.pointerDownPos.y;
-    const distance = Math.hypot(dx, dy);
-    STATE.pointerDownPos = null;
+  function onPointerDown(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    STATE.pointerDownPos = { x: event.clientX, y: event.clientY };
+    STATE.isOrbitDragging = false;
+  }
 
-    if (distance < 7) {
+  function onPointerMove(event) {
+    if (!STATE.container || event.pointerType === "touch") return;
+
+    if (STATE.pointerDownPos) {
+      const dx = event.clientX - STATE.pointerDownPos.x;
+      const dy = event.clientY - STATE.pointerDownPos.y;
+      if (Math.hypot(dx, dy) >= 7) {
+        STATE.isOrbitDragging = true;
+        cancelPendingHoverRaycast();
+        STATE.hoveredSprite = null;
+        STATE.container.style.cursor = "grabbing";
+        return;
+      }
+    }
+
+    if (STATE.isOrbitDragging) return;
+
+    STATE.pendingPointer = { clientX: event.clientX, clientY: event.clientY };
+    if (STATE.hoverRafId === null) {
+      STATE.hoverRafId = global.requestAnimationFrame(flushHoverRaycast);
+    }
+  }
+
+  function onPointerUp(event) {
+    const downPos = STATE.pointerDownPos;
+    const wasDragging = STATE.isOrbitDragging;
+    STATE.pointerDownPos = null;
+    STATE.isOrbitDragging = false;
+    cancelPendingHoverRaycast();
+
+    if (!downPos) return;
+    const dx = event.clientX - downPos.x;
+    const dy = event.clientY - downPos.y;
+    const distance = Math.hypot(dx, dy);
+
+    if (!wasDragging && distance < 7) {
       const hit = raycastNodes(event);
       if (hit && hit.object && hit.object.userData && hit.object.userData.action) {
         if (typeof STATE.onSelectNode === "function") {
@@ -1723,10 +1778,16 @@
         }
       }
     }
+
+    if (STATE.container) {
+      STATE.container.style.cursor = STATE.hoveredSprite ? "pointer" : "grab";
+    }
   }
 
   function onPointerCancel() {
     STATE.pointerDownPos = null;
+    STATE.isOrbitDragging = false;
+    cancelPendingHoverRaycast();
     STATE.hoveredSprite = null;
     if (STATE.container) {
       STATE.container.style.cursor = "";
@@ -2018,6 +2079,7 @@
   }
 
   function stopLoop() {
+    cancelPendingHoverRaycast();
     if (STATE.rafId !== null) {
       global.cancelAnimationFrame(STATE.rafId);
       STATE.rafId = null;
@@ -2184,9 +2246,13 @@
     STATE.couponComet = null;
     STATE.memorialStars = [];
     STATE.interactiveSprites = [];
+    STATE.visibleSpritesScratch = [];
     STATE.hoveredSprite = null;
     STATE.pointerDownPos = null;
     STATE.pointerVec = null;
+    STATE.isOrbitDragging = false;
+    STATE.hoverRafId = null;
+    STATE.pendingPointer = null;
     STATE.isFallback = false;
     STATE.fallbackNodeEl = null;
     STATE.introAnim = null;
